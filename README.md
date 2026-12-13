@@ -12,7 +12,7 @@ Control and monitor a **Flexit SL4R** heat-recovery ventilation unit (CS50 / CU5
   - **Fan Speed Step** (`1`–`3`) and **Return Fan Step** (diagnostic).
   - **Temperature Setpoint** (`15`–`25 °C`).
   - **Supply Air Temperature (`B1` sensor)**: `0.1 °C` resolution with damped publishing to avoid bus/recorder noise (publishes immediately on `>= 0.5 °C` change, at most every `15 s` for `>= 0.1 °C` changes, plus a `60 s` heartbeat).
-  - **Heat Demand** (`%`), **Supply & Extract Fan Duty** (`%`), and **After-heater Ramp** (diagnostic).
+  - **Heat Demand** (`%`), **After-heater Demand** (`%`), and **Supply & Extract Fan Duty** (`%`).
   - **Live Operating States**: Heat recovery running, preheater/after-heater enabled, preheater/after-heater actively heating, and **Boost active**.
 - **Filter & Maintenance Monitoring**
   - **Filter Hours**, configured **Filter Interval** (months), **Filter Age** (days), and estimated **Days Until Filter Change**.
@@ -41,7 +41,7 @@ Control and monitor a **Flexit SL4R** heat-recovery ventilation unit (CS50 / CU5
 - **ESP32 development board** (tested with an `ESP32-WROOM-32UE` / `esp32dev`)
 - **Auto-flow RS-485-to-TTL transceiver module** (3.3 V logic compatible, hardware automatic direction control — no `DE`/`RE` GPIO pins needed)
 - **DC-DC 12 V to 5 V buck converter** (steps down the Flexit bus supply to power the ESP32)
-- **4-wire tap / RJ11 splice** connected in parallel with the Flexit CI50 wall panel
+- **Standard RJ11 cable** connected to the spare output socket on the back of the Flexit CI50 wall panel, with bare wires at the opposite end for the RS-485 and buck converter terminals
 
 ---
 
@@ -104,11 +104,11 @@ The entity names and fan select options in [`esphome.yaml`](esphome.yaml) are wr
 | `Viftetrinn` | `sensor` | Fan speed step | `1` – `3` (integer) |
 | `Settpunkt temperatur` | `sensor` | Temperature setpoint | `15` – `25 °C` (integer) |
 | `Tilluftstemperatur` | `sensor` | Supply air temperature (`B1`) | `°C` (`0.1 °C` precision, damped publishing) |
-| `Varmebehov` | `sensor` | Heat demand | `%` (integer) |
+| `Pådrag varmegjenvinner` | `sensor` | Heat recovery / rotor demand | `%` (integer) |
 | `Viftepådrag tilluft` | `sensor` | Supply fan duty | `%` (integer) |
 | `Viftepådrag avtrekk` | `sensor` | Extract fan duty | `%` (integer) |
 | `Returtrinn vifte` | `sensor` | Return fan step | `1` – `3` (`diagnostic`) |
-| `Ettervarme-rampe` | `sensor` | After-heater ramp | Integer (`diagnostic`) |
+| `Pådrag ettervarmer` | `sensor` | After-heater demand (`raw[10]`) | `%` (`> 10` activates relay, `<= 4` turns off) |
 | `Filtertimer` | `sensor` | Filter hours | `h` (`total_increasing`, `diagnostic`) |
 | `Filterintervall` | `sensor` | Filter change interval | `mnd` (`diagnostic`) |
 | `Filterets alder` | `sensor` | Filter age | `d` (`0.1 d` precision) |
@@ -192,7 +192,7 @@ The entity names and fan select options in [`esphome.yaml`](esphome.yaml) are wr
   - `raw[5]`: Running fan step (`raw[5] >> 4`) and return fan step (`raw[5] & 0x0F`, where `1`/`2`/`3` map to `0x11`/`0x22`/`0x33` when matched)
   - `raw[6]`: Bit 7 (`0x80`) = heater enabled, Bit 0 (`0x01`) = boost active
   - `raw[9]`: Temperature setpoint (`15`–`25 °C`)
-  - `raw[10]`: After-heater ramp
+  - `raw[10]`: After-heater demand (`%`, `> 10` activates relay, `<= 4` off)
   - `raw[11]`: Heat demand (`%`)
   - `raw[13]` / `raw[14]`: Supply / extract fan duty (`%`)
   - `raw[15]`: Status flags byte (preserved in boost `20 14` commands)

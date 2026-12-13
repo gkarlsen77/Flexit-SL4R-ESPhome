@@ -132,7 +132,7 @@ sensor:
     icon: "mdi:thermometer"
 
   - platform: template
-    name: "Varmebehov"
+    name: "Pådrag varmegjenvinner"
     id: heat_demand
     unit_of_measurement: "%"
     state_class: measurement
@@ -163,11 +163,12 @@ sensor:
     entity_category: diagnostic
 
   - platform: template
-    name: "Ettervarme-rampe"
+    name: "Pådrag ettervarmer"
     id: afterheater_ramp
+    unit_of_measurement: "%"
     accuracy_decimals: 0
     state_class: measurement
-    entity_category: diagnostic
+    icon: "mdi:heating-coil"
 
   - platform: template
     name: "Filtertimer"
