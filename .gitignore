@@ -1,0 +1,13 @@
+# ESPHome secrets & local overrides (NEVER commit secrets.yaml)
+secrets.yaml
+*.local.yaml
+
+# ESPHome build & cache artifacts
+.esphome/
+*.bin
+*.elf
+
+# Editor / OS files
+.vscode/
+.DS_Store
+Thumbs.db
