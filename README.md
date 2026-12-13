@@ -4,7 +4,7 @@ Yaml for connecting Flexit SL4R to HomeAssistant by use of ESPhome
 
 Control and monitor a **Flexit SL4R** heat-recovery ventilation unit (CS50 / CU50 control board) locally in **Home Assistant** using an **ESP32** and an **auto-flow RS-485 transceiver** via [ESPHome](esphome.yaml), running seamlessly in parallel with your existing **Flexit CI50** wall control panel.
 
-> Based on the original RS-485 protocol reverse-engineering in [`Flexit-SL4R-master`](README.md) ([`Flexit_master.ino`](Flexit_master.ino)), which notes that the same CS50 control board is also shared with Flexit **S3R, K2R, S3RK, L4X, S4R, S6R, S7R, and L7X** models.
+> Based on the original RS-485 protocol reverse-engineering in Vongraven/Flexit-SL4R-master (https://github.com/Vongraven/Flexit-SL4R-master), which notes that the same CS50 control board is also shared with Flexit **S3R, K2R, S3RK, L4X, S4R, S6R, S7R, and L7X** models.
 
 ---
 
