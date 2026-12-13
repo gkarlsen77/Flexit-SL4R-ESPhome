@@ -96,6 +96,10 @@ globals:
     type: int
     restore_value: no
     initial_value: '-1'
+  - id: filter_reset_pending
+    type: bool
+    restore_value: no
+    initial_value: 'false'
 
 script:
   - id: queue_flexit_cmd
@@ -350,6 +354,16 @@ switch:
           id(boost_cmd_action) = -1;
           id(pending_until_ms) = millis() + 5000UL;
 
+button:
+  - platform: template
+    name: "Nullstill filtertimer"
+    id: reset_filter_button
+    icon: "mdi:air-filter"
+    entity_category: config
+    on_press:
+      - lambda: |-
+          id(filter_reset_pending) = true;
+
 interval:
   - interval: 5ms
     then:
@@ -456,16 +470,20 @@ interval:
             ESP_LOGW("FLEXIT", "Ingen fysisk CI50 observert på 5s -> fallback til ESP32 på 0x04");
           }
 
+          auto push_state_frame = [&](uint8_t fan_b, uint8_t flag_b, uint8_t temp_b) {
+            uint8_t heat_bit = (uint8_t)(id(raw_preheat) & 0x80);
+            std::vector<uint8_t> st = {0xC1, esp_addr, 0x08, 0x20, 0x0F, id(panel_d2),
+                                       fan_b, (uint8_t)(heat_bit | flag_b), 0x04, 0x00, temp_b, 0x00, 0x00};
+            calc_fletcher16(st.data(), 11);
+            tx_queue.push_back(st);
+          };
+
           // Håndter ventende Boost-forespørsel fra HA-bryter
           if (esp_addr != 0 && has_status && id(boost_cmd_action) != 0) {
             int act = id(boost_cmd_action);
             id(boost_cmd_action) = 0;
             if (act == 1) {
-              uint8_t heat_bit = (uint8_t)(id(raw_preheat) & 0x80);
-              std::vector<uint8_t> st = {0xC1, esp_addr, 0x08, 0x20, 0x0F, id(panel_d2),
-                                         id(raw_fan), (uint8_t)(heat_bit | 0x01), 0x04, 0x00, id(raw_temp), 0x00, 0x00};
-              calc_fletcher16(st.data(), 11);
-              tx_queue.push_back(st);
+              push_state_frame(id(raw_fan), 0x01, id(raw_temp));
 
               uint8_t flags = (uint8_t)((id(last_status_15) & 0xF0) | 0x03);
               std::vector<uint8_t> cmd = {0xC1, esp_addr, 0x04, 0x20, 0x14, id(last_supply_duty), flags, 0x00, 0x00};
@@ -478,7 +496,7 @@ interval:
               boost_request_ms = loop_now;
               boost_cancel_attempts = 0;
               ESP_LOGI("FLEXIT_TX", "Køet Boost PÅ (2 rammer) via 0x%02X: d2=0x%02X, fan=0x%02X, ettervarme=%d, flags=0x%02X",
-                       esp_addr, id(panel_d2), id(raw_fan), heat_bit ? 1 : 0, flags);
+                       esp_addr, id(panel_d2), id(raw_fan), (id(raw_preheat) & 0x80) ? 1 : 0, flags);
             } else if (act == -1) {
               boost_requested = false;
               boost_armed = true;
@@ -486,6 +504,17 @@ interval:
               boost_deadline_ms = loop_now + 15000UL;
               queue_boost_cancel(loop_now);
             }
+          }
+
+          // Håndter nullstilling av filtertimer (3-stegs sekvens: 20°C -> reset-bit 0x40 -> gjenopprett settpunkt)
+          if (esp_addr != 0 && has_status && id(filter_reset_pending)) {
+            id(filter_reset_pending) = false;
+            uint8_t restore_temp = id(raw_temp);
+            push_state_frame(id(raw_fan), 0x00, 20);
+            push_state_frame(id(raw_fan), 0x40, 20);
+            push_state_frame(id(raw_fan), 0x00, restore_temp);
+            ESP_LOGW("FLEXIT_TX", "NULLSTILLER FILTERTIMER via 0x%02X (settpunkt %u -> 20 -> %u, ettervarme=%d)",
+                     esp_addr, restore_temp, restore_temp, (id(raw_preheat) & 0x80) ? 1 : 0);
           }
 
           // Sjekk Boost-sikkerhetstimer (30 min for egen boost, 95 min backstop for panel-boost)

@@ -26,6 +26,7 @@ Control and monitor a **Flexit SL4R** heat-recovery ventilation unit (CS50 / CU5
   - **Temperature Setpoint Slider** (`15`–`25 °C`, `1 °C` steps).
   - **Heater Toggle Switch** (`ON` / `OFF`).
   - **Boost Toggle Switch** (`ON` / `OFF`), with an automatic `30 min` safety shutoff timer for Home Assistant-initiated boost and a `95 min` safety backstop when boost is started from the physical CI50 panel.
+  - **Reset Filter Timer Button** (`Nullstill filtertimer`, `entity_category: config`), executing the CI50 manual's 3-frame reset sequence (`20 °C` → `0x40` reset bit → restore setpoint) while preserving fan level and after-heater state.
   - Automatic optimistic timeout (`2.5 s` for standard controls, `5 s` for boost) that reverts Home Assistant controls to the unit's real state if a command is not confirmed.
 - **Automatic CI50 Coexistence & Power-Cycle Recovery**
   - Passively detects at startup whether the physical CI50 panel is operating on **Panel 1 (`0x04`)** or **Panel 2 (`0x05`)** and automatically claims the free panel address (`0x05` if CI50 is on `0x04`, or `0x04` if CI50 is on `0x05`; falls back to `0x04` after `5 s` if no CI50 is observed).
@@ -139,6 +140,7 @@ The entity names and fan select options in [`esphome.yaml`](esphome.yaml) are wr
 | `Styr settpunkt temperatur` | `number` | Set temperature setpoint | `15` – `25 °C` (`1 °C` slider) |
 | `Styr ettervarme` | `switch` | Toggle preheater / after-heater | `ON` / `OFF` |
 | `Styr boost` | `switch` | Toggle boost mode | `ON` / `OFF` (`30 min` auto-shutoff safety timer) |
+| `Nullstill filtertimer` | `button` | Reset filter timer | Sends `20 °C` → `0x40` → restore setpoint (`config`) |
 
 ---
 
@@ -179,6 +181,10 @@ The entity names and fan select options in [`esphome.yaml`](esphome.yaml) are wr
   - Paired with a `20 0F` state frame setting `<heat_byte>` bit 0 (`0x01`) when turning boost ON.
   - `<flags>`: `(raw[15] & 0xF0) | 0x03` for Boost ON, `(raw[15] & 0xF0) | 0x00` for Boost OFF.
   - Also passively monitors `20 14` frames from the physical CI50 to arm/disarm the `95 min` panel-boost backstop timer.
+- **Filter Reset Sequence (3 queued `20 0F` frames, sent in response to polls):**
+  1. Set setpoint temporarily to `20 °C` (`heat_byte = raw_preheat & 0x80`).
+  2. Set bit 6 (`0x40`) at `20 °C` (`heat_byte = (raw_preheat & 0x80) | 0x40`).
+  3. Restore the previous setpoint (`heat_byte = raw_preheat & 0x80`).
 - **Status Frame (27 bytes from CU50, preceded by 5-byte `C3 01 00 C4 4B` poll):**
   Starts with `C1 01 16 20 0E` (with `raw = &frame[3]`, so `raw[0] = 0x20`, `raw[1] = 0x0E`):
   - `raw[2]`: Bit 0 = heat recovery active, Bit 1 = after-heater actively heating, bits `5..7` / `2..4` = supply/extract relay taps
